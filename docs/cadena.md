@@ -121,3 +121,30 @@ api/
 - [ ] Que devuelva `409` sin descontar nada cuando al menos un ítem supera el stock disponible.
 - [ ] Que en un pedido válido se cree en estado `'pendiente'`, con `precio_unitario` congelado y el stock descontado atómicamente.
 - [ ] Que `PedidosService` y `createApp` sigan desacoplados de PostgreSQL mediante interfaces para testear en memoria en el Paso 5.
+
+---
+
+## Paso 5: Tests
+
+### Suite implementada
+- Archivo de pruebas: [pedidos.test.ts](../api/tests/pedidos.test.ts)
+- Ejecución desacoplada vía `createApp` y repositorios en memoria (sin requerir servidor HTTP ni instancia de PostgreSQL activa).
+
+### Casos cubiertos (6 tests en Vitest)
+1. **Creación exitosa para una sola cooperativa (*Manos de la Quebrada*):** devuelve `201`, estado inicial `'pendiente'`, `total` calculado con precios congelados y descuenta el stock de cada ítem.
+2. **Mezcla de cooperativas:** devuelve `400 PRODUCTO_DE_OTRA_COOPERATIVA` sin alterar el stock de ninguna cooperativa.
+3. **Producto inexistente:** devuelve `404 PRODUCTO_NO_ENCONTRADO`.
+4. **Cantidad inválida (`<= 0`):** devuelve `400 DATOS_INVALIDOS`.
+5. **Stock insuficiente con múltiples ítems:** devuelve `409 STOCK_INSUFICIENTE` y verifica que ningún producto quede descontado a medias.
+6. **Actualización de estado de preparación:** valida el avance `pendiente` → `en_preparacion`, rechaza transiciones inválidas (`409 TRANSICION_INVALIDA`) y verifica la reposición de stock al pasar a `'cancelado'` (sin pagos online ni envíos web).
+
+### Evidencia de ejecución
+- `.\web\node_modules\.bin\vitest.cmd run api/tests/pedidos.test.ts`: **6/6 tests pasaron**.
+- `tsc --noEmit --strict` sobre `api/src/` y `api/tests/`: **0 errores (`tsc=0`)**.
+
+### Checkpoint — Qué verificamos
+- [x] Que los 6 tests de `api/tests/pedidos.test.ts` pasen en Vitest.
+- [x] Que no queden descuentos parciales de stock cuando falla un ítem del pedido.
+- [x] Que se rechacen mezclas de cooperativas (`400`), productos inexistentes (`404`) y cantidades `<= 0` (`400`).
+- [x] Que las transiciones de estado de preparación y la reposición de stock al cancelar funcionen sin lógica de pagos ni envíos.
+- [x] Que todos los archivos `.ts` de `api/` compilen con `tsc --noEmit --strict` sin `any`.
