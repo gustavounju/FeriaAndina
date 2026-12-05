@@ -23,12 +23,27 @@ export function createPedidosRoutes(pedidosService: PedidosService): PedidosRout
         throw new DominioError(400, "DATOS_INVALIDOS", "Body JSON requerido");
       }
 
+      if (!Array.isArray(body.items)) {
+        throw new DominioError(400, "DATOS_INVALIDOS", "items debe ser un arreglo");
+      }
+
+      const items = body.items.map((raw) => {
+        if (!raw || typeof raw !== "object") {
+          throw new DominioError(400, "DATOS_INVALIDOS", "Cada ítem debe ser un objeto válido");
+        }
+        const item = raw as { productoId?: unknown; cantidad?: unknown };
+        return {
+          productoId: Number(item.productoId),
+          cantidad: Number(item.cantidad),
+        };
+      });
+
       const input: CrearPedidoInput = {
         cooperativaId: Number(body.cooperativaId),
         compradorNombre: typeof body.compradorNombre === "string" ? body.compradorNombre : "",
         compradorContacto: typeof body.compradorContacto === "string" ? body.compradorContacto : "",
         ...(typeof body.observaciones === "string" ? { observaciones: body.observaciones } : {}),
-        items: Array.isArray(body.items) ? body.items : [],
+        items,
       };
 
       const pedido = await pedidosService.crearPedido(input);

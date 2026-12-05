@@ -51,6 +51,9 @@ export class PedidosService {
     }
 
     for (const item of input.items) {
+      if (!Number.isInteger(item.productoId) || item.productoId <= 0) {
+        throw new DominioError(400, "DATOS_INVALIDOS", "productoId debe ser un entero positivo");
+      }
       if (!Number.isInteger(item.cantidad) || item.cantidad <= 0) {
         throw new DominioError(400, "DATOS_INVALIDOS", "La cantidad debe ser un entero positivo");
       }
@@ -66,7 +69,7 @@ export class PedidosService {
       }
       if (producto.cooperativaId !== input.cooperativaId) {
         throw new DominioError(
-          409,
+          400,
           "PRODUCTO_DE_OTRA_COOPERATIVA",
           "No se pueden mezclar productos de distintas cooperativas en un mismo pedido",
         );

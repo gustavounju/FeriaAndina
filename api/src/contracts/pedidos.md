@@ -121,8 +121,8 @@ Crea un pedido para **una única cooperativa**. Valida que la cooperativa exista
 
 #### Errores posibles
 - `400 Bad Request` (`DATOS_INVALIDOS`): falta un campo obligatorio, `items` está vacío, hay `productoId` duplicados o `cantidad <= 0`.
+- `400 Bad Request` (`PRODUCTO_DE_OTRA_COOPERATIVA`): algún `productoId` pertenece a una cooperativa distinta de `cooperativaId`.
 - `404 Not Found` (`COOPERATIVA_NO_ENCONTRADA` | `PRODUCTO_NO_ENCONTRADO`): la cooperativa o alguno de los productos no existe.
-- `409 Conflict` (`PRODUCTO_DE_OTRA_COOPERATIVA`): algún `productoId` pertenece a una cooperativa distinta de `cooperativaId`.
 - `409 Conflict` (`STOCK_INSUFICIENTE`): la cantidad solicitada supera el `stock` disponible del producto.
 - `422 Unprocessable Entity` (`PRODUCTO_INACTIVO`): el producto existe pero `activo` es `false`.
 

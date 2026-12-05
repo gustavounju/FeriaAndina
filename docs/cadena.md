@@ -92,3 +92,32 @@ api/
 - [ ] Que `app.ts` exporte `createApp` con inyección de dependencias para poder ejecutar tests de integración/unitarios sin puerto de red.
 - [ ] Que todo el código en `api/src/` compile con TypeScript estricto (`strict: true`, sin `any`).
 - [ ] Que las reglas vigentes se mantengan intactas: cooperativa única por pedido, solo stock/precios/estado de preparación, sin pagos online ni envíos web.
+
+---
+
+## Paso 4: Endpoint con validación de stock
+
+### Implementación realizada
+- **Rutas y servicio de pedidos:** [pedidosRoutes.ts](../api/src/routes/pedidosRoutes.ts) y [pedidosService.ts](../api/src/services/pedidosService.ts).
+- **Repositorios PostgreSQL transaccionales:** [pgProductosRepository.ts](../api/src/repositories/pgProductosRepository.ts) y [pgPedidosRepository.ts](../api/src/repositories/pgPedidosRepository.ts), desacoplados mediante `DbClient`, `ProductosRepository` y `PedidosRepository`.
+
+### Validaciones y comportamiento implementado
+1. **Validación de entrada (`400 DATOS_INVALIDOS`):**
+   - `cooperativaId` entero positivo, `compradorNombre` y `compradorContacto` no vacíos.
+   - `items` debe ser un arreglo no vacío, sin `productoId` duplicados, con `productoId` y `cantidad` enteros `> 0`.
+2. **Existencia y cooperativa única:**
+   - Si no existe la cooperativa o algún producto → `404` (`COOPERATIVA_NO_ENCONTRADA` / `PRODUCTO_NO_ENCONTRADO`).
+   - Si algún producto pertenece a una cooperativa distinta de `cooperativaId` → `400` (`PRODUCTO_DE_OTRA_COOPERATIVA`).
+   - Si algún producto está inactivo (`activo = false`) → `422` (`PRODUCTO_INACTIVO`).
+3. **Validación y descuento de stock atómico (`409 STOCK_INSUFICIENTE`):**
+   - En `PgPedidosRepository.crear`, la transacción bloquea las filas con `SELECT ... FOR UPDATE`, verifica `stock >= cantidad` para todos los ítems antes de insertar y descuenta el stock con `UPDATE productos SET stock = stock - $1 ... WHERE stock >= $1`.
+4. **Creación y gestión de estado sin pagos ni envíos:**
+   - El pedido se crea en estado inicial `'pendiente'` congelando `precio_unitario` con el precio vigente de cada producto.
+   - `PATCH /api/pedidos/:id/estado` valida transiciones permitidas entre los 5 estados y repone stock en la misma transacción si pasa a `'cancelado'`.
+
+### Checkpoint — Qué verificamos
+- [ ] Que `POST /api/pedidos` rechace con `400` entradas inválidas (`cooperativaId` inválido, `items` vacío, `cantidad <= 0`) o mezcla de productos de distintas cooperativas.
+- [ ] Que devuelva `404` cuando falta la cooperativa o alguno de los productos solicitados.
+- [ ] Que devuelva `409` sin descontar nada cuando al menos un ítem supera el stock disponible.
+- [ ] Que en un pedido válido se cree en estado `'pendiente'`, con `precio_unitario` congelado y el stock descontado atómicamente.
+- [ ] Que `PedidosService` y `createApp` sigan desacoplados de PostgreSQL mediante interfaces para testear en memoria en el Paso 5.
