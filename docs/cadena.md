@@ -50,3 +50,45 @@
 - [ ] Que `POST /api/pedidos` contemple el rechazo explícito ante mezcla de cooperativas (`409 PRODUCTO_DE_OTRA_COOPERATIVA`) y falta de stock (`409 STOCK_INSUFICIENTE`).
 - [ ] Que `PATCH /api/pedidos/:id/estado` documente las transiciones válidas entre los 5 estados de preparación y la reposición de stock al cancelar.
 - [ ] Que no se hayan introducido pagos online ni envíos web en ningún payload.
+
+---
+
+## Paso 3: Estructura
+
+### Árbol modular en `api/`
+```text
+api/
+├── db/
+│   └── schema.sql                   # Esquema PostgreSQL (Paso 1)
+└── src/
+    ├── app.ts                       # Composición de dependencias y exportación de App para tests
+    ├── contracts/
+    │   └── pedidos.md               # Contrato HTTP/JSON (Paso 2)
+    ├── db/
+    │   └── conexion.ts              # Abstracción DbClient / transacciones SQL
+    ├── errors/
+    │   └── dominioError.ts          # Errores tipados de dominio y códigos HTTP
+    ├── repositories/
+    │   ├── pedidosRepository.ts     # Interfaz de persistencia para pedidos e ítems
+    │   └── productosRepository.ts   # Interfaz de persistencia para productos y cooperativas
+    ├── routes/
+    │   ├── pedidosRoutes.ts         # Handlers HTTP para /api/pedidos
+    │   └── productosRoutes.ts       # Handlers HTTP para /api/cooperativas/:cooperativaId/productos
+    ├── services/
+    │   ├── pedidosService.ts        # Reglas de negocio (cooperativa única, stock, estados)
+    │   └── productosService.ts      # Reglas de consulta de catálogo por cooperativa
+    └── types/
+        └── dominio.ts               # Entidades y DTOs en TypeScript estricto (Paso 1)
+```
+
+### Separación de capas
+- **`routes/`:** parsea parámetros de ruta, query y body, delega en los servicios y devuelve respuestas HTTP (`status`, `body`). No contiene SQL ni reglas de negocio.
+- **`services/`:** concentra las reglas de dominio (aislamiento de cooperativa por pedido, validación de stock y productos activos, máquina de transiciones entre los 5 estados de preparación y cálculo de total), lanzando `DominioError` tipados.
+- **`repositories/` y `db/`:** definen los contratos de acceso a datos (`ProductosRepository`, `PedidosRepository`, `DbClient`) desacoplados del driver PostgreSQL concreto.
+- **`app.ts`:** inyecta repositorios en servicios y rutas, centraliza el manejo de `DominioError` y exporta `createApp(deps)` para testear sin levantar un servidor HTTP.
+
+### Checkpoint — Qué verificamos
+- [ ] Que `routes/`, `services/`, `repositories/`, `db/` y `app.ts` estén claramente separados y sin dependencias circulares de dominio.
+- [ ] Que `app.ts` exporte `createApp` con inyección de dependencias para poder ejecutar tests de integración/unitarios sin puerto de red.
+- [ ] Que todo el código en `api/src/` compile con TypeScript estricto (`strict: true`, sin `any`).
+- [ ] Que las reglas vigentes se mantengan intactas: cooperativa única por pedido, solo stock/precios/estado de preparación, sin pagos online ni envíos web.
