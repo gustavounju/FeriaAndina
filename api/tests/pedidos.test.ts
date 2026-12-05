@@ -103,6 +103,15 @@ function crearRepositoriosEnMemoria(): RepositoriosEnMemoria {
         (p) => p.cooperativaId === cooperativaId && (incluirInactivos || p.activo),
       );
     },
+    async listarCatalogoPaginado(
+      cooperativaId: number,
+      limite: number,
+      offset: number,
+    ): Promise<readonly Producto[]> {
+      return [...productos.values()]
+        .filter((p) => p.cooperativaId === cooperativaId && p.activo)
+        .slice(offset, offset + limite);
+    },
     async obtenerPorIds(ids: readonly number[]): Promise<readonly Producto[]> {
       return ids
         .map((id) => productos.get(id))

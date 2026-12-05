@@ -1,6 +1,6 @@
 import type { DbClient } from "../db/conexion.js";
 import type { Producto } from "../types/dominio.js";
-import type { ProductosRepository } from "./productosRepository.js";
+import type { ProductoCatalogo, ProductosRepository } from "./productosRepository.js";
 
 interface ProductoRow {
   id: number;
@@ -13,6 +13,15 @@ interface ProductoRow {
   created_at: Date;
 }
 
+interface ProductoCatalogoRow {
+  id: number;
+  cooperativa_id: number;
+  nombre: string;
+  precio: string | number;
+  stock: number;
+  activo: boolean;
+}
+
 function mapProducto(row: ProductoRow): Producto {
   return {
     id: row.id,
@@ -23,6 +32,17 @@ function mapProducto(row: ProductoRow): Producto {
     stock: row.stock,
     activo: row.activo,
     createdAt: row.created_at,
+  };
+}
+
+function mapProductoCatalogo(row: ProductoCatalogoRow): ProductoCatalogo {
+  return {
+    id: row.id,
+    cooperativaId: row.cooperativa_id,
+    nombre: row.nombre,
+    precio: Number(row.precio),
+    stock: row.stock,
+    activo: row.activo,
   };
 }
 
@@ -51,6 +71,23 @@ export class PgProductosRepository implements ProductosRepository {
 
     const res = await this.db.query<ProductoRow>(sql, [cooperativaId]);
     return res.rows.map(mapProducto);
+  }
+
+  public async listarCatalogoPaginado(
+    cooperativaId: number,
+    limite: number,
+    offset: number,
+  ): Promise<readonly ProductoCatalogo[]> {
+    const res = await this.db.query<ProductoCatalogoRow>(
+      `SELECT id, cooperativa_id, nombre, precio, stock, activo
+       FROM productos
+       WHERE cooperativa_id = $1 AND activo = TRUE
+       ORDER BY id
+       LIMIT $2 OFFSET $3`,
+      [cooperativaId, limite, offset],
+    );
+
+    return res.rows.map(mapProductoCatalogo);
   }
 
   public async obtenerPorIds(ids: readonly number[]): Promise<readonly Producto[]> {
