@@ -23,3 +23,30 @@
 - [ ] Que la clave foránea compuesta en `pedido_items` rechace insertar un producto de otra cooperativa dentro de un pedido de *Manos de la Quebrada*.
 - [ ] Que `pedidos.estado` restrinja exactamente los 5 estados de preparación definidos y arranque en `'pendiente'`.
 - [ ] Que los tipos en `api/src/types/dominio.ts` compilen en TypeScript estricto (`strict: true`, sin `any`) y reflejen 1:1 las columnas y estados del esquema SQL.
+
+---
+
+## Paso 2: Contrato
+
+### Referencia del contrato
+- Especificación HTTP/JSON completa: [pedidos.md](../api/src/contracts/pedidos.md)
+- Alineada con [schema.sql](../api/db/schema.sql) y [dominio.ts](../api/src/types/dominio.ts) para el caso testigo **Manos de la Quebrada** (Tilcara, Rosa Vilte, 20 artesanos).
+
+### Endpoints definidos
+1. `GET /api/cooperativas/:cooperativaId/productos` — consulta de productos, precios y stock de una cooperativa.
+2. `POST /api/pedidos` — creación de pedido para una sola cooperativa, validando stock, pertenencia de productos y congelando `precioUnitario` con estado inicial `pendiente`.
+3. `GET /api/pedidos` — listado filtrable por `cooperativaId` y `estado`.
+4. `GET /api/pedidos/:id` — detalle del pedido con sus `items` y `total`.
+5. `PATCH /api/pedidos/:id/estado` — avance de estado de preparación (`pendiente` → `en_preparacion` → `listo_para_retirar` → `entregado`, o `cancelado` con reposición de stock).
+
+### Reglas reflejadas en el contrato
+- **Cooperativa única por pedido:** `POST /api/pedidos` exige un único `cooperativaId` y devuelve `409 PRODUCTO_DE_OTRA_COOPERATIVA` si algún ítem pertenece a otra cooperativa.
+- **Solo stock, precios y preparación:** no existen campos ni endpoints de pago online ni de envío web.
+- **Errores consistentes:** todas las fallas usan `{ error: { code, message, details? } }` con códigos HTTP diferenciados (`400`, `404`, `409`, `422`).
+
+### Checkpoint — Qué verificamos
+- [ ] Que cada endpoint tenga definidos método, ruta, parámetros/body de entrada, respuesta exitosa y códigos de error.
+- [ ] Que los nombres de campos y estados coincidan exactamente con `api/src/types/dominio.ts` y `api/db/schema.sql`.
+- [ ] Que `POST /api/pedidos` contemple el rechazo explícito ante mezcla de cooperativas (`409 PRODUCTO_DE_OTRA_COOPERATIVA`) y falta de stock (`409 STOCK_INSUFICIENTE`).
+- [ ] Que `PATCH /api/pedidos/:id/estado` documente las transiciones válidas entre los 5 estados de preparación y la reposición de stock al cancelar.
+- [ ] Que no se hayan introducido pagos online ni envíos web en ningún payload.
